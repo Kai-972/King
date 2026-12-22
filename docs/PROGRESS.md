@@ -201,3 +201,9 @@ Keep this list current. Strike an item through when you close it, and log the cl
   when `phase === "settled"`: `king.getReceipt(id)` → `king.claim(id)` → explorer link `explorerTx(sig)`.
 - Spectators: `king.watch(id)`. Rooms list: `king.listRounds()`. Prices are live ticks of $0.0001 (`market.tickSize`). Label `source: "live"` as "Live · devnet".
 - The session key is in localStorage per round, so a player must join and play on the same browser.
+
+### [DONE] 4-seat room (3 bots + human) through the real client
+- When: 2026-12-22 14:12 IST · Who: Kiro · Area: services/keeper
+- Test: `pnpm --filter @king/keeper human 4` → round 5: three bank fills (You M4, Bot M40, You M48, Bot M65), settled, awards
+  13333 / 33333 / 1946668 / 6666 (sum 2.000000 = pool), human claim `5LBhQXVH…`. Multi-tx delegation batching OK.
+- Notes: README rewritten with run instructions, MagicBlock feature mapping and honest limits.

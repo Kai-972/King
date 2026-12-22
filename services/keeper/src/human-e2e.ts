@@ -20,7 +20,7 @@ async function main() {
   const wallet = { publicKey: human.publicKey, signTransaction: async <T extends Transaction>(tx: T) => { tx.partialSign(human); return tx; } };
   const king = createKingClient({ wallet, keeperUrl: "http://localhost:8787" });
 
-  const { roundId } = await king.requestPracticeRoom({ capacity: 2 });
+  const { roundId } = await king.requestPracticeRoom({ capacity: Number(process.argv[2] ?? 2) });
   log("room", roundId, (await king.listRounds()).find((r) => r.roundId === roundId)?.label);
   const join = await king.joinRound(roundId);
   log("joined seat", join.seat, join.signature);
