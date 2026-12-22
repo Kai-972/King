@@ -234,3 +234,10 @@ Keep this list current. Strike an item through when you close it, and log the cl
 - Test: `pnpm -r typecheck` (engine, sdk, keeper, web) pass · engine tests 24/24 · `cargo test -p king` 6/6 · `pnpm --filter @king/web build` pass.
 - Review notes for UI agent: `LobbyPage.tsx:137` says "(8s)", but the opening is 12 s on devnet. `ResultPage.tsx:394` shows "USDC", which must read "test USDC".
   Otherwise UI uses sdk/engine only (no raw web3/keys), and the "no cash value" and Replay labels are present.
+
+### [DONE] Final verification after live UI wiring (681b1ba)
+- When: 2026-12-22 14:55 IST · Who: Kiro · Area: repo
+- Test: `pnpm -r typecheck` pass · `pnpm --filter @king/web build` pass · keeper healthy · fresh devnet round 6 via the real client
+  (4 seats, bank M28, settled, awards sum = pool, claim `5FizpWz7…`). Reviewed LiveKingContext (useWallet + useMemo on pubkey) and
+  live MatchPage (connectLive / onRound / onPlan / submitPlan / close on unmount). Both match the sdk contract.
+- Not verified by me: an in-browser run with a real wallet extension (needs a human). The owner should do one live round in the browser before recording.
