@@ -207,3 +207,10 @@ Keep this list current. Strike an item through when you close it, and log the cl
 - Test: `pnpm --filter @king/keeper human 4` → round 5: three bank fills (You M4, Bot M40, You M48, Bot M65), settled, awards
   13333 / 33333 / 1946668 / 6666 (sum 2.000000 = pool), human claim `5LBhQXVH…`. Multi-tx delegation batching OK.
 - Notes: README rewritten with run instructions, MagicBlock feature mapping and honest limits.
+
+### [DONE] Integration checkpoint: everything committed and green
+- When: 2026-12-22 14:18 IST · Who: Kiro · Area: repo
+- What: committed the UI agent's `apps/web` (35 files, no secrets/dist). Working tree clean.
+- Test: `pnpm -r typecheck` (engine, sdk, keeper, web) pass · engine tests 24/24 · `cargo test -p king` 6/6 · `pnpm --filter @king/web build` pass.
+- Review notes for UI agent: `LobbyPage.tsx:137` says "(8s)", but the opening is 12 s on devnet. `ResultPage.tsx:394` shows "USDC", which must read "test USDC".
+  Otherwise UI uses sdk/engine only (no raw web3/keys), and the "no cash value" and Replay labels are present.
