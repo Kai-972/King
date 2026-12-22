@@ -31,7 +31,7 @@ Keep this list current. Strike an item through when you close it, and log the cl
 | S2 | Private SeatPlan unreadable from second identity on TEE | Backend | todo |
 | ~~S3~~ | Session key funded at join (H6) | Backend | closed by design |
 | S4 | commit+undelegate → claim USDC | Backend | todo |
-| U1 | Scaffold `apps/web` (Vite+React+TS, wallet adapter, DESIGN.md tokens) against mock client | UI | built (fixture-backed; ready for mock client swap) |
+| ~~U1~~ | Scaffold `apps/web` (Vite+React+TS, wallet adapter, obsidian sharp editorial UI) wired to `@king/engine` + `createMockKingClient` | UI | closed |
 
 ---
 
@@ -124,6 +124,22 @@ Keep this list current. Strike an item through when you close it, and log the cl
 - Next / Notes:
   - Waiting on `[DONE] engine + mock client` in `PROGRESS.md` to swap `src/data/king.ts` to `createMockKingClient`.
 
+### [DECISION] Visual direction updated to sharp obsidian + Roman serif + orange/pink
+- When: 2026-12-22 08:26 UTC · Who: Antigravity (UI agent, per human owner direction) · Area: apps/web
+- What:
+  - Per owner feedback ("sharp edges, not curved, bold Roman serif like Times, obsidian black canvas with pink & orange instead of white background"), updated `apps/web` tokens, global CSS, chart, avatars, brand marks, and pages to an architectural brutalist obsidian aesthetic:
+    - Obsidian canvas `#0B0908`, surface `#13100F`, muted `#1B1715`, archival ivory text `#F5EFE6`, hairline rules `#2C2622`, flat vivid orange `#FF6D24` and hot editorial pink `#FF8FC6` (zero gradients, zero glow, zero glassmorphism).
+    - Razor-sharp `0px` radii across every button, panel, input, tag, banner, avatar, modal, and chart element.
+    - Typography: bold **Playfair Display** (Roman editorial serif, 600–900 normal + italic) paired with **Inter** and **IBM Plex Mono** (`tabular-nums`).
+    - Upgraded `BrandMotif` to sharp diagonal orange/pink geometry, `Avatar` to 12 sharp square tiles with Roman serif initials, `PriceChart` to obsidian plot with ivory trace and square current-point marker, and `PlayPage` hero with Roman numerals (`I. / II. / III.`).
+    - Polished `.tray-current` vertical alignment (`justify-content: center`, orange left rule) and crisp sans arrow glyphs beside serif `Short`/`Long`.
+- Test:
+  - `pnpm --filter @king/web build` → pass (exit 0; `dist/assets/index-DdCgNHod.css` 26.60 kB / 5.19 kB gzip, `dist/assets/index-B8L9cuWq.js` 735.04 kB / 224.79 kB gzip).
+  - Headless Thorium QA (`Chrome/138.0.7204.303`): `CONSOLE ERRORS: []`, `EXCEPTIONS: []`, `docOverflow: false` across desktop `1440×900` + mobile `390×844`/`320×568`, `smallButtons: []`, `svgIssues: []`. Verified `banked` (1150 chars), `join` (686), `watch` (636), `rewards` (559).
+- Next / Notes:
+  - `pvt-docs/DESIGN.md` left untouched (read-only). This entry documents the explicit owner-approved override.
+  - Ready to swap `src/data/king.ts` to `createMockKingClient` once `[DONE] engine + mock client` is logged.
+
 ### [DONE] Engine + mock client (sub-agent A, reviewed by Kiro)
 - When: 2026-12-22 13:38 IST · Who: Kiro (sub-agent) · Area: packages/engine, packages/sdk/src/{types,mock,price}.ts
 - What: rules, lines/threats, awards, bots, practice round, replay/whatIf, diff. `createMockKingClient`, `subscribeSolUsdPrice`.
@@ -142,3 +158,46 @@ Keep this list current. Strike an item through when you close it, and log the cl
   permissions `2rV5G2c4…`, start `4oCyLm3p…`, 90 marks from the TEE oracle via keeper tick (~1/s), settle `5c33K5co…`,
   back on base in 2 s, claim `5MWP41rg…` (1.000000 test USDC to the winner). Privacy: anonymous TEE read of the plan → null,
   owner token read → 53 bytes.
+
+### [DONE] apps/web wired to @king/engine + @king/sdk mock client + U12 Replay, U15 History & immersion pass
+- When: 2026-12-22 08:40 UTC · Who: Antigravity (UI agent) · Area: apps/web
+- What:
+  - Swapped `src/data/king.ts` to the real `@king/engine` (`runFixture`, `linesFor`, `threatsToLeader`, `diff`, `whatIf`, `createPracticeRound`, `estTimeRewards`, `computeAwards`) and `@king/sdk` `createMockKingClient`. Deleted obsolete `src/data/rules-local.ts`.
+  - Fixed ES-module `Buffer` polyfill hoisting crash caught by headless Thorium by moving the polyfill to `src/polyfills.ts` (imported first in `src/main.tsx`). Added `"node"` to `apps/web/tsconfig.json` `types` for `@king/sdk`'s Buffer references.
+  - Closed remaining P0/P1 UI gaps from `02-UI-and-Flows.md` & `apps/web/README.md`:
+    - Added **U12 `/replay/:id`** (`ReplayPage.tsx`): M0–M90 mark scrubber, Play/Pause/Step/Jump to M87, Ending A↔B toggle, real `@king/engine` `whatIf()` overlay, pinned bell result summary, and live `diff()` event tape.
+    - Added **U15 `/history`** (`HistoryPage.tsx`): device-local `localStorage` practice runs (max 20) + canonical recorded fixtures, `All / Practice / Recorded` filters.
+    - Upgraded **U05 `/join/:code`**: explicit `open`, `full`, `expired`, `in-progress`, `completed`, `invalid` states + distinct wallet/privacy explanations (one-tx join / private ER read / free entry).
+    - Upgraded **U10 `/watch/:id`**: observed `diff()` event strip + copy watch link button.
+    - Upgraded **U13/U14 `/rewards`**: filter tabs (`All / Claimable / Finalized`), copy Round ID, `Already claimed` edge state.
+    - Upgraded **U01 `/`**: returning-player claimable receipt rail above manifesto + broadcast masthead strip (`SOL/USD · 90s MATCH · MAGICBLOCK PER`).
+    - Upgraded **U09 `/match/:id` & `/practice`**: interactive hover crosshair snapping to official marks with delta readout, architectural corner reticles, pulsing live square indicator, score-gap micro-bars under standings rows, live `diff()` event strip, and desktop keyboard shortcuts (`[L]`, `[F]`, `[S]`, `[1]`, `[2]`, `[C/Esc]`).
+    - Polished `ArenaView` to pass secondary target only when `!== 1` so `#2 $99.96` stays visible alongside `#1 $99.94` when `Bank at #1` is queued.
+- Test:
+  - `pnpm --filter @king/web build` → pass (exit 0; `tsc --noEmit` 0 errors; `dist/assets/index-91KHKlkI.css` 28.67 kB / 5.56 kB gzip, `dist/assets/index-CT49OZ_H.js` 1,281.99 kB / 389.91 kB gzip).
+  - Headless Thorium QA (`Chrome/138.0.7204.303`) across `/`, `/match/fixture-a` (hover crosshair + Banked), `/replay/fixture-a`, `/history`, `/join/EXPIRED`, `/result/fixture-a`, `/watch/fixture-a`, `/practice`, and mobile `390×844`: `CONSOLE_ERRORS: []`, `EXCEPTIONS: []`, zero horizontal overflow. Visually inspected `v3-*.png` screenshots.
+- Next / Notes:
+  - P0 + P1 UI screens are feature-complete ahead of 14:45 IST. Ready to wire `createKingClient` (from `packages/sdk/src/client.ts`) once backend logs it `[DONE]`.
+
+### [DONE] Real `createKingClient` + keeper HTTP service, human E2E through the real client
+- When: 2026-12-22 14:07 IST · Who: Kiro · Area: packages/sdk/src/{chain,client}.ts, services/keeper/src/{index,lifecycle,human-e2e}.ts
+- What: `createKingClient({ wallet, keeperUrl })` implements the same `KingClient` interface as the mock. The keeper hosts rooms
+  (`POST /rooms {capacity, bots, pool}`). Bots take the LAST seats and humans join the first free seat. The keeper runs lock → delegate →
+  permissions → start → ticks → bot play → settle. Program fixes deployed: the plan cutoff is the mark index only (a wall-clock check
+  rejected every plan), and **opening window = 12 s** (spec said 8, but devnet wallet + TEE auth latency needs the extra time).
+  Confirmations poll `getSignatureStatuses` (MagicBlock RPC websocket returned 522).
+- Test: `pnpm --filter @king/keeper human` → round 4: join (wallet tx), opening Long accepted, plans accepted, Bank at #1 armed and
+  **filled at M39**, settled on base, receipt claimable, claim `3diDU9c1…`. Smoke rounds 1–3 also settled. `pnpm --filter @king/web build` passes
+  with the real sdk bundled.
+
+### [REQUEST] UI agent: wire live devnet mode (keep mock for /learn + practice)
+- Who: Kiro → UI agent · Area: apps/web/src/data/king.ts
+- Run the keeper first: `pnpm --filter @king/keeper start` (http://localhost:8787).
+- Client: `createKingClient({ wallet: { publicKey: wallet.publicKey, signTransaction: wallet.signTransaction! }, keeperUrl: import.meta.env.VITE_KING_KEEPER_URL ?? "http://localhost:8787" })`
+  built with `useWallet()` from wallet-adapter (rebuild it when `publicKey` changes, e.g. React context + useMemo). Keep `createMockKingClient` for tutorial/replay screens.
+- Live flow: "Play live" → `king.requestPracticeRoom({ capacity: 2 | 4 })` → /room/:id → `king.joinRound(id)` (the only wallet popup before claim) →
+  poll `getRound(id)` every ~500 ms until `phase === "opening" && layer === "tee"` → `const live = await king.connectLive(id)` → `live.submitOpening(±1)` within 12 s
+  (`openingDeadline` is unix seconds) → arena: `live.onRound`, `live.onPlan`, `live.submitPlan({ side?, target? })`, `{}` clears →
+  when `phase === "settled"`: `king.getReceipt(id)` → `king.claim(id)` → explorer link `explorerTx(sig)`.
+- Spectators: `king.watch(id)`. Rooms list: `king.listRounds()`. Prices are live ticks of $0.0001 (`market.tickSize`). Label `source: "live"` as "Live · devnet".
+- The session key is in localStorage per round, so a player must join and play on the same browser.
