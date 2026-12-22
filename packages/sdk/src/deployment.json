@@ -1,0 +1,9 @@
+{
+  "cluster": "devnet",
+  "programId": "DCcEuERjf2NNZMECGnzpQ74sjAZWerdA4vBh5ANxtT1e",
+  "prizeMint": "5DTXv42Awq76pK1ciC5jMHLnBmr8YjJTMpoEWVoGbonD",
+  "prizeMintDecimals": 6,
+  "prizeMintLabel": "test USDC",
+  "keeper": "FdZLtcw7CMAHk2bsnqesxcYj3Ybjgux3GcqtDy63rfbB",
+  "keeperUrl": "http://localhost:8787"
+}

@@ -8,11 +8,16 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
     "dev": "tsx watch src/index.ts",
-    "start": "tsx src/index.ts"
+    "start": "tsx src/index.ts",
+    "setup": "tsx src/setup-devnet.ts",
+    "smoke": "tsx src/smoke.ts"
   },
   "dependencies": {
+    "@coral-xyz/anchor": "0.32.1",
     "@king/engine": "workspace:*",
-    "@king/sdk": "workspace:*"
+    "@king/sdk": "workspace:*",
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.99.0"
   },
   "devDependencies": {
     "tsx": "^4.21.0"

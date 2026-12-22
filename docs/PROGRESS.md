@@ -108,3 +108,37 @@ Keep this list current. Strike an item through when you close it, and log the cl
   - Saw `packages/engine/src/{rules,lines,bots,replay,practice,diff,fixture,types}.ts` and `packages/sdk/src/{mock,price,types}.ts` appearing in working tree; waiting for `[DONE] engine + mock client` entry in `PROGRESS.md` before swapping `src/data/king.ts` to `createMockKingClient` (and dropping `src/data/rules-local.ts`).
   - Visual screenshot verification pending Chrome remote debugging (desktop 1440×900, mobile 390×844 & 320×568).
   - Did not edit `packages/`, `programs/`, or `services/`.
+
+### [FIXED] Headless Thorium desktop QA + SVG chart bug fixes
+- When: 2026-12-22 08:16 UTC · Who: Antigravity (UI agent) · Area: apps/web/src/components/{PriceChart,ArenaView}.tsx, apps/web/src/pages/MatchPage.tsx
+- What:
+  - Ran full desktop (1440×900) + mobile (390×844, 320×568) visual QA in headless Thorium (`Chrome/138.0.7204.303`) against `http://127.0.0.1:4173/`, capturing PNG screenshots for every primary route and arena state.
+  - Caught & fixed a real duplicate React key bug in `PriceChart.tsx`: both `Tie #1 $99.99` and `Tie #1 $99.91` leader threats shared `key="next-1-l"`, leaving a ghost `Tie $99.99` `<g>` node stuck in the SVG after switching away from `Banked` into `Same side`, `Tied`, `Armed`, or `Reconnecting`. Fixed with a unique composite key (and for `nonLineStatuses`).
+  - Hid right-axis grid price labels when within 18px of any target/threat tag `labelY` so `$100.00` / `$99.90` never collide with tags.
+  - Repositioned the `Banked +10¢ · Flat` stamp cleanly below the fill dot (with extra bottom padding when `bankStamp` is active) so it never sits over the falling price trace.
+  - Aligned chart caption with `padLeft`, switched caption to `"SOL/USD · official recorded marks"` when no conditional lines are present (Result screen), synced `MatchPage` initial `preset` to `"queued"` so the active chip matches the rendered state, tightened mini chart aspect ratio, and fixed `ArenaView` footer check order so Practice shows `"Local practice · simulated SOL/USD vs labeled bots · no prize"`.
+- Test:
+  - Headless Thorium pass #1 + #2 (after fixes): `CONSOLE ERRORS: []`, `EXCEPTIONS: []`, `docOverflow: false` on every route including `390×844` and `320×568`, `smallButtons: []`, `svgIssues: []`.
+  - Visually inspected PNG screenshots (`01`–`17` in conversation scratch `shots/`): confirmed ghost line eliminated, axis overlap gone, Same-side chip + `#2 $99.94` clean, Tied `#1/#1/#3` clean, Armed/Locked clean, Watch read-only clean, Result poster clean.
+  - `pnpm --filter @king/web build` re-run after final footer order tweak (exit 0 verified below).
+- Next / Notes:
+  - Waiting on `[DONE] engine + mock client` in `PROGRESS.md` to swap `src/data/king.ts` to `createMockKingClient`.
+
+### [DONE] Engine + mock client (sub-agent A, reviewed by Kiro)
+- When: 2026-12-22 13:38 IST · Who: Kiro (sub-agent) · Area: packages/engine, packages/sdk/src/{types,mock,price}.ts
+- What: rules, lines/threats, awards, bots, practice round, replay/whatIf, diff. `createMockKingClient`, `subscribeSolUsdPrice`.
+- Test: `pnpm --filter @king/engine test` 24/24 (all 4 fixture cases exact, lines 9996/9994). `pnpm -r typecheck` clean.
+- Notes for UI: mock `fixture-A` with `startMark: 84` demos the finish. Use `source` ("live" | "recorded" | "simulated") for labels. Full API list in sdk/src/types.ts.
+
+### [DEPLOY] Program deployed to devnet + config
+- When: 2026-12-22 13:48 IST · Who: Kiro · Area: programs/king, services/keeper/src/setup-devnet.ts
+- What: program `DCcEuERjf2NNZMECGnzpQ74sjAZWerdA4vBh5ANxtT1e` (15 ix). Fixed Round space (InitSpace undercount 949 vs 1219, pinned by test).
+  The Circle faucet had not been used, so the prize mint is our own test USDC `5DTXv42Awq76pK1ciC5jMHLnBmr8YjJTMpoEWVoGbonD` (6 dp). Setup switches to Circle automatically if the operator holds ≥ 2 USDC.
+  Config init `3UR2nkW6…`. `packages/sdk/src/deployment.json` written.
+
+### [DONE] Devnet E2E smoke: S1, S2-lite, S4 pass
+- When: 2026-12-22 13:51 IST · Who: Kiro · Area: services/keeper (lifecycle.ts, smoke.ts), packages/sdk/src/chain.ts
+- Test: `pnpm --filter @king/keeper smoke 2 1000000` → round 1 (`3VcETBF5…`): create `4Pq9D11b…`, delegate round `4NsUZu1U…`,
+  permissions `2rV5G2c4…`, start `4oCyLm3p…`, 90 marks from the TEE oracle via keeper tick (~1/s), settle `5c33K5co…`,
+  back on base in 2 s, claim `5MWP41rg…` (1.000000 test USDC to the winner). Privacy: anonymous TEE read of the plan → null,
+  owner token read → 53 bytes.

@@ -64,6 +64,9 @@ pub struct Seat {
     pub claimed: bool,
 }
 
+/// Exact Borsh size of `Round` (derive(InitSpace) undercounts const-expression arrays; pinned by test).
+pub const ROUND_SPACE: usize = 1219;
+
 /// One match. Public. Delegated to the TEE from lock until settle.
 #[account]
 #[derive(InitSpace)]
@@ -134,4 +137,26 @@ pub struct SeatPlan {
     pub armed_target: u8,
     /// Last mark (inclusive) the armed order may fire on.
     pub armed_until: u8,
+}
+
+#[cfg(test)]
+mod size_tests {
+    use super::*;
+    #[test]
+    fn round_space_matches_serialized_len() {
+        let r = Round {
+            round_id: 0, rules_version: 0, bump: 0, vault_bump: 0, phase: Phase::Open, void_reason: VoidReason::None,
+            host: Pubkey::default(), sponsor: Pubkey::default(), mint: Pubkey::default(), vault: Pubkey::default(),
+            pool: 0, capacity: 0, seat_count: 0, allow_bots: false, feed: Pubkey::default(), crank: Pubkey::default(),
+            keeper: Pubkey::default(), seats_ready: 0, opening_deadline: 0, countdown_end: 0, t0: 0, mark: 0,
+            last_publish_time: 0, last_good_sample: 0, anchor_ticks: 0, last_ticks: 0, moved: false,
+            tape: [0; (MARKS as usize) + 1], seats: [Seat::default(); MAX_SEATS], winners_mask: 0,
+        };
+        let mut v = Vec::new(); AnchorSerialize::serialize(&r, &mut v).unwrap(); let len = v.len();
+        assert_eq!(len, ROUND_SPACE);
+        let plan = SeatPlan { round: Pubkey::default(), seat: 0, bump: 0, opening_side: 0, next_boundary: 0, has_side: false,
+            next_side: 0, next_target: 0, revision: 0, armed_target: 0, armed_until: 0 };
+        let mut v = Vec::new(); AnchorSerialize::serialize(&plan, &mut v).unwrap();
+        assert!(v.len() <= SeatPlan::INIT_SPACE, "plan {} > {}", v.len(), SeatPlan::INIT_SPACE);
+    }
 }

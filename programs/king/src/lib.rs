@@ -31,7 +31,7 @@ pub mod state;
 
 use constants::*;
 use errors::KingError;
-use state::{Config, Phase, Round, SeatPlan, VoidReason};
+use state::{Config, Phase, Round, SeatPlan, VoidReason, ROUND_SPACE};
 
 declare_id!("DCcEuERjf2NNZMECGnzpQ74sjAZWerdA4vBh5ANxtT1e");
 
@@ -738,7 +738,7 @@ pub struct CreateRound<'info> {
     #[account(
         init,
         payer = host,
-        space = 8 + Round::INIT_SPACE,
+        space = 8 + ROUND_SPACE,
         seeds = [seeds::ROUND, &config.next_round_id.to_le_bytes()],
         bump
     )]
