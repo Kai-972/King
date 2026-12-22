@@ -242,9 +242,9 @@ function LiveResultView({ roundId }: { roundId: string }) {
                 {round.pool > 0n && (
                   <div style={{ textAlign: "right", minWidth: 110 }}>
                     <div className="font-mono" style={{ fontWeight: 700, fontSize: 13 }}>
-                      {formatTokenAmount(awards[idx] ?? 0n, 6, 2, 6)} USDC
+                      {formatTokenAmount(awards[idx] ?? 0n, 6, 2, 6)} test USDC
                     </div>
-                    <div className="muted-text font-mono" style={{ fontSize: 10 }}>test USDC · no cash value</div>
+                    <div className="muted-text font-mono" style={{ fontSize: 10 }}>no cash value</div>
                   </div>
                 )}
               </div>
@@ -619,7 +619,7 @@ function MockResultView({ id }: { id: string }) {
                   {hasPool && (
                     <div style={{ textAlign: "right", minWidth: 92 }}>
                       <div className="font-mono" style={{ fontWeight: 600, fontSize: 13 }}>
-                        {formatTokenAmount(seatAward, actualRound.mint.decimals)} USDC
+                        {formatTokenAmount(seatAward, actualRound.mint.decimals)} test USDC
                       </div>
                       <div className="muted-text" style={{ fontSize: 11 }}>
                         incl. {formatTokenAmount(seatTime, actualRound.mint.decimals)} time

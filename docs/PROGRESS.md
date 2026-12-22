@@ -241,3 +241,20 @@ Keep this list current. Strike an item through when you close it, and log the cl
   (4 seats, bank M28, settled, awards sum = pool, claim `5FizpWz7…`). Reviewed LiveKingContext (useWallet + useMemo on pubkey) and
   live MatchPage (connectLive / onRound / onPlan / submitPlan / close on unmount). Both match the sdk contract.
 - Not verified by me: an in-browser run with a real wallet extension (needs a human). The owner should do one live round in the browser before recording.
+
+### [DONE] Fixed bare USDC labels in ResultPage + final E2E audit
+- When: 2026-12-22 14:58 IST · Who: Antigravity · Area: apps/web
+- What:
+  - Updated the 2 remaining bare `"USDC"` strings in `apps/web/src/pages/ResultPage.tsx` (`LiveResultView` line 245, `MockResultView` line 622) to `"test USDC"`, closing the review note from `c3a2eb2`. (`LobbyPage.tsx` was already `12 s`.)
+  - Verified with grep that no other bare `"USDC"` or `"8s"` / `"8 s"` UI copy remains in `apps/web/src/` (only `TEST USDC` / `Test USDC`, a comment, and CSS `0.8s`).
+  - Did not touch `packages/`, `programs/`, `services/`, or `pvt-docs/`.
+- Test:
+  - `cargo test -p king` → 6 passed, 0 failed.
+  - `pnpm -r typecheck` (`engine`, `sdk`, `keeper`, `web`) → pass.
+  - `pnpm --filter @king/engine test` → 24 passed, 0 failed.
+  - `pnpm --filter @king/web build` → pass (`dist/assets/index-91KHKlkI.css` 28.67 kB / 5.56 kB gzip, `dist/assets/index-CsD6m_Bm.js` 1,425.62 kB / 427.83 kB gzip).
+  - Keeper `http://localhost:8787/health` → online (`programId: DCcEuERjf2NNZMECGnzpQ74sjAZWerdA4vBh5ANxtT1e`, `mint: 5DTXv42Awq76pK1ciC5jMHLnBmr8YjJTMpoEWVoGbonD`).
+  - Headless Thorium (`Chrome/138.0.7204.303`) against `http://127.0.0.1:4173/`: `CONSOLE_ERRORS: []`, `EXCEPTIONS: []`, 16/16 mobile overflow checks pass (`390×844` and `320×568` across `/`, `/match/fixture-a`, `/result/fixture-a`, `/watch/5`, `/result/5`, `/rooms`, `/learn`, `/replay/fixture-a`). All mock routes/flows verified (Play, Learn A/B, Match controls/hotkeys/states, Replay M0–M90 + What-if, Result A/B, Rewards claim, Rooms keeper status, Join states, Create → Lobby → Opening 12 s, Practice ticks, History entries, Profile alias persistence), plus live devnet reads on settled Round #5 (`/room/5` → `/result/5`, `/watch/5`, `/rewards/5`).
+  - Note: 9 assertions in the first `e2e-full.mjs` script run were test selector/timing false negatives (`clickBtn("LONG")` matched Kai's `.standing-row`, 1300ms wait too short for devnet RPC, History casing); every one of those 9 items was re-verified passing in targeted follow-up Thorium runs (the combined script was not re-run).
+- Not verified here:
+  - Interactive browser wallet extension popup flow (`Play live · 4 seats` → `Join with wallet` → `12 s Opening` → live Arena → `Claim`). Backend already verified the same `createKingClient` path on devnet (Rounds #4, #5, #6). Needs one manual browser run with a wallet before recording.
