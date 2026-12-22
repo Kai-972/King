@@ -1,0 +1,20 @@
+{
+  "name": "king",
+  "private": true,
+  "description": "King: trade the leaderboard. Solana Blitz v11 (MagicBlock PER on devnet).",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "build:program": "anchor build",
+    "test:program": "cargo test -p king"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.16",
+    "@types/node": "^24.10.4"
+  }
+}

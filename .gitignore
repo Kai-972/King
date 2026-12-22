@@ -1,0 +1,21 @@
+# deps / builds
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+target/
+test-ledger/
+.anchor/
+
+# secrets: never commit
+.env
+.env.*
+!.env.example
+.keys/*
+!.keys/README.md
+*-keypair.json
+id.json
+
+# OS / editor
+.DS_Store
+*.log

@@ -1,0 +1,17 @@
+{
+  "name": "@king/engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "King rules engine: scoring, rank orders, lines, awards, replay, bots. Pure TS, no network.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./fixtures/canonical-round.json": "./fixtures/canonical-round.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

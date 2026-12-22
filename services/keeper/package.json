@@ -1,0 +1,20 @@
+{
+  "name": "@king/keeper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "King keeper: permissionless lifecycle driver, crank fallback, practice-room bots, small HTTP API.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@king/engine": "workspace:*",
+    "@king/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.21.0"
+  }
+}

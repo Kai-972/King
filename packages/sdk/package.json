@@ -1,0 +1,23 @@
+{
+  "name": "@king/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "King client: base/TEE connections and routing, PDAs, tx builders, decoders, live subscriptions, mock driver.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@king/engine": "workspace:*",
+    "@coral-xyz/anchor": "0.32.1",
+    "@magicblock-labs/ephemeral-rollups-sdk": "0.20.2",
+    "@solana/spl-token": "^0.4.14",
+    "@solana/web3.js": "^1.98.4"
+  }
+}

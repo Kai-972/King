@@ -1,0 +1,13 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "services/*"
+# Least privilege for install scripts: esbuild is required by tsx/vite. The ws/bigint
+# native add-ons have pure-JS fallbacks, so their build scripts stay disabled.
+allowBuilds:
+  esbuild: true
+  bigint-buffer: false
+  bufferutil: false
+  utf-8-validate: false
+minimumReleaseAgeExclude:
+  - "@magicblock-labs/ephemeral-rollups-sdk@0.20.2"
