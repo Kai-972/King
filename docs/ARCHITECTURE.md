@@ -344,7 +344,25 @@ scrubbed before undelegation, or crank → keeper ticks). Record every flip in P
 
 ---
 
-## 12 · Versions (pin in manifests and re-check before changing)
+## 12 · Hackathon cut (22 Dec 13:30 IST, deadline 15:30 IST) · overrides §7 where they differ
+
+| # | Change | Why |
+|---|---|---|
+| H1 | **Keeper `tick` is the primary path.** `Round.keeper` (copied from `Config.keeper` at create) must sign `tick`. Hydra crank is a stretch goal | Removes the S1 dependency. `tick` output depends only on program state + oracle |
+| H2 | **`SeatPlan` = normal PDA** `["plan", round, seat]`, created by `join_round` on base, delegated to the TEE at lock, permission created on the ER, **scrubbed (zeroed) before commit+undelegate** (private-counter pattern). No ephemeral accounts | Lower risk than ER-only accounts on 2.x |
+| H3 | **Missing opening choice → that seat starts Flat** (not void). Owner decision Q2 | Demo reliability. Not a random trade |
+| H4 | **No `finalize`.** Awards are fixed at M90 in `tick`. `claim` works once `Round` is owned by the program again (phase Ended) | One instruction fewer |
+| H5 | **Bots = keeper-owned wallets** that call `join_round` like anyone else. No `add_bot`. Bot rooms may carry a small keeper-funded prize, labeled "bots seated" | Solo-judge demo incl. claim |
+| H6 | `join_round` sends **0.005 SOL to the session key** (ER fee payer) plus permission rent to the plan PDA | Removes S3 |
+| H7 | Prize mint: **Circle devnet USDC** `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` when the sponsor holds it, else our own 6-decimal test mint (setup script decides). Pools of 1–2 USDC | Owner decision Q3 |
+| H8 | Cut: refund_void, fee-sponsored claim, pause/resume, VRF, replay page, rematch | Time |
+
+Instruction set (final for the hackathon): `init_config`, `create_round`, `join_round`, `leave_round`,
+`lock_round`, `delegate_plan(seat)`, `delegate_round` (base) · `init_permission(seat)`, `start_round`,
+`submit_opening`, `submit_plan`, `tick`, `close_permission(seat)` (scrubs plan), `settle_round`
+(commit+undelegate Round + plans) (TEE) · `claim(seat)` (base).
+
+## 13 · Versions (pin in manifests and re-check before changing)
 
 Rust: `anchor-lang 1.2.x`, `anchor-spl 1.2.x`, `ephemeral-rollups-sdk 0.20.x` (features `anchor`,
 `access-control`, `crank`), `hydra-api 0.2`. CLI: anchor 1.2.2 (Anchor.toml pins Agave 3.1.10

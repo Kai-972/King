@@ -87,6 +87,9 @@ pub struct Round {
     pub feed: Pubkey,
     /// Hydra crank allowed to call `tick` (set by `open_round`).
     pub crank: Pubkey,
+    /// Keeper allowed to call `tick` (copied from Config.keeper at create).
+    pub keeper: Pubkey,
+    /// Seats whose EphemeralPermission exists on the ER.
     pub seats_ready: u8,
 
     pub opening_deadline: i64,

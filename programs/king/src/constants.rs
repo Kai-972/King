@@ -30,6 +30,18 @@ pub const SOL_USD_EXPONENT: i32 = -8;
 /// raw (1e-8 USD) -> tick ($0.0001): divide by 10_000, half up.
 pub const RAW_PER_TICK: i64 = 10_000;
 
+/// Grace after countdown end to obtain the M0 price before voiding (NoOpeningPrice).
+pub const OPENING_PRICE_GRACE_SECS: i64 = 3;
+/// Owner of MagicBlock Pricing Oracle feed accounts.
+pub const ORACLE_PROGRAM_ID: anchor_lang::prelude::Pubkey =
+    anchor_lang::pubkey!("PriCems5tHihc6UDXDjzjeawomAwBduWMGAi8ZUjppd");
+/// Lamports sent wallet -> session key at join (ER fee payer).
+pub const SESSION_FUND_LAMPORTS: u64 = 5_000_000;
+/// EphemeralPermission members per plan: seat wallet + session key.
+pub const PERMISSION_MEMBERS: usize = 2;
+/// `submit_plan` side value meaning "keep the current side".
+pub const SIDE_KEEP: i8 = 2;
+
 pub mod seeds {
     pub const CONFIG: &[u8] = b"config";
     pub const ROUND: &[u8] = b"round";

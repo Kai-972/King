@@ -38,4 +38,24 @@ pub enum KingError {
     InvalidCapacity,
     #[msg("Bots are not allowed in prize rounds")]
     BotsNotAllowed,
+    #[msg("Side must be -1, 0, 1 (or 2 = keep, for plans)")]
+    InvalidSide,
+    #[msg("Round is not full")]
+    RoundNotFull,
+    #[msg("Not every seat has its permission set up")]
+    SeatsNotReady,
+    #[msg("Opening choice window has closed")]
+    OpeningClosed,
+    #[msg("Signer does not own this seat")]
+    NotSeatOwner,
+    #[msg("Plan account does not match the round seat")]
+    WrongPlan,
+    #[msg("Wrong number of plan accounts")]
+    WrongPlanCount,
+    #[msg("Plan still holds private data; close its permission first")]
+    PlanNotScrubbed,
+    #[msg("Caller is not the config admin")]
+    Unauthorized,
+    #[msg("Account data could not be decoded")]
+    InvalidAccountData,
 }

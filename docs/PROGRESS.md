@@ -24,14 +24,14 @@ Keep this list current. Strike an item through when you close it, and log the cl
 
 | ID | Item | Owner | Status |
 |---|---|---|---|
-| Q1 | Confirm Blitz v11 submission deadline | Human | open |
-| Q2 | Missing opening choice: void (01 spec) or start Flat? | Human | open, default void |
-| Q3 | Prize mint: own devnet test-USDC mint or Circle devnet USDC | Human | open, default own mint |
-| S1 | Spike: Hydra crank + oracle tick on devnet-tee | Backend | todo |
-| S2 | Spike: private SeatPlan unreadable from second identity on TEE | Backend | todo |
-| S3 | Spike: unfunded session key can send TEE tx | Backend | todo |
-| S4 | Spike: commit+undelegate → finalize → claim test USDC | Backend | todo |
-| U1 | Scaffold `apps/web` (Vite+React+TS, wallet adapter, DESIGN.md tokens) against mock client | UI | todo |
+| ~~Q1~~ | Deadline: **22 Dec 15:30 IST**, code freeze 15:00 | Human | closed |
+| ~~Q2~~ | Missing opener → starts Flat (ARCHITECTURE H3) | Human | closed |
+| ~~Q3~~ | Circle devnet USDC, fallback own mint (H7) | Human | closed |
+| S1 | Keeper tick + oracle on devnet-tee (Hydra = stretch) | Backend | todo |
+| S2 | Private SeatPlan unreadable from second identity on TEE | Backend | todo |
+| ~~S3~~ | Session key funded at join (H6) | Backend | closed by design |
+| S4 | commit+undelegate → claim USDC | Backend | todo |
+| U1 | Scaffold `apps/web` (Vite+React+TS, wallet adapter, DESIGN.md tokens) against mock client | UI | built (fixture-backed; ready for mock client swap) |
 
 ---
 
@@ -81,3 +81,30 @@ Keep this list current. Strike an item through when you close it, and log the cl
   (unblocks UI) → keeper → devnet E2E.
 - Next (UI): U1, scaffold `apps/web` per `apps/web/README.md` and start the arena against `createMockKingClient`
   once the backend logs the mock driver `[DONE]`. Until then, static components from DESIGN.md + the fixture JSON.
+
+### [DONE] apps/web scaffold + all P0/P1 screens (fixture-backed behind src/data/king.ts)
+- When: 2026-12-22 08:08 UTC · Who: Antigravity (UI agent) · Area: apps/web
+- What:
+  - Scaffolded `@king/web` (Vite 6 + React 18 + TypeScript strict, workspace deps `@king/engine` + `@king/sdk`,
+    Wallet Standard adapter on devnet via `WalletProviders.tsx`, `Buffer` polyfill, zero direct `@solana/web3.js` game actions).
+  - Visual system (`src/styles/tokens.css`, `src/styles/global.css`) following `pvt-docs/DESIGN.md`
+    (paper `#F7F4ED`, ink `#171412`, pink `#F5A6CB`/`#942A5C`, orange `#FF8749`/`#9C350B`, Space Grotesk / Inter / IBM Plex Mono tabular nums, flat surfaces, no gradients).
+  - Components: lowercase `king` wordmark + geometric motif + 2D crown (`Brand.tsx`), 12 distinct preset geometric avatars (`Avatar.tsx`), responsive SVG `PriceChart.tsx` (price trace, orange `#1` line, pink next-pass line, tag collision avoidance, bank stamp, mobile taller aspect ratio, off-screen arrows), `ArenaView.tsx` (strictly separates Current position vs Next move, 3-segment cutoff indicator, competition ranks, >=44px touch targets, desktop 70/30 layout, mobile 390px/320px order), `Layout.tsx` (mobile bottom nav hidden in live arena).
+  - Single data-access module `src/data/king.ts` matching `docs/INTERFACES.md`, currently backed by static fixture data (`packages/engine/fixtures/canonical-round.json`) + `src/data/rules-local.ts` (ready to swap to `createMockKingClient` once `[DONE] engine + mock client` lands, then `createKingClient`).
+  - Screens built:
+    1. Live Arena `/match/:id` (`MatchPage.tsx`): flagship M84–M90 arena + all required state presets (Editable, Pending, Queued, Missed cutoff, Armed, Banked `+10¢ · Flat`, Final 3s locked, Same side · gap fixed, Tied `#1, #1, #3`, Reconnecting, Market paused) + Play to Bell A/B.
+    2. Play `/` & `/play` (`PlayPage.tsx`) + Try the finish `/learn` (`LearnPage.tsx`): editorial hero, interactive final-3s miniature labeled `Replay · Recorded market`, Bank vs Hold walkthrough across Endings A and B.
+    3. Result `/result/:id` (`ResultPage.tsx`) + Rewards/Receipt `/rewards` & `/rewards/:id` (`RewardsPage.tsx`): virtual P&L strictly separated from `test USDC · no cash value`, finish+time ledger, What-if Hold toggle, claim status progression, wrong-wallet guard (active when `king.mode !== "fixture"`).
+    4. Join `/join/:code` (`JoinPage.tsx`), Lobby `/room/:id` (`LobbyPage.tsx`), Opening `/room/:id/open` (`OpeningPage.tsx`), Rooms `/rooms` (`RoomsPage.tsx`), Create `/create` (`CreatePage.tsx`).
+    5. Watch `/watch/:id` (`WatchPage.tsx`): read-only arena, leader threat lines only, no private orders or controls.
+    6. Practice `/practice` (`PracticePage.tsx`): playable 90s local game vs 3 labeled bots (Trend, Contrarian, Flipper), 1x/3x speed, results handoff.
+    7. Profile `/profile` (`ProfilePage.tsx`): localStorage alias + 12-avatar picker.
+- Test:
+  - `pnpm --filter @king/web build` → pass (exit 0; `tsc --noEmit` 0 errors; `dist/assets/index-BPBZ0ae-.css` 24.02 kB / 4.83 kB gzip, `dist/assets/index-oCtfSs9C.js` 734.09 kB / 224.29 kB gzip).
+  - `pnpm --filter @king/web typecheck` → pass (exit 0).
+  - Bundled `apps/web/src/data/rules-local.ts` verified via esbuild + Node against all 4 cases in `canonical-round.json` (`A-bank`, `A-hold`, `B-bank`, `B-hold` scores at M30/M60/M87/M88/M89/M90, `bankMark`, `timeRewards`, `awards` all PASS), plus `linesFor` M84 (`#1 $99.94`, `#2 $99.96`), same-side (`#1 · Same side · gap fixed`, `#2 $99.94`), and leader threats (`Tie #1 $99.98`).
+  - Manual browser QA via Chrome DevTools subagent blocked: `/home/kai/.config/google-chrome/DevToolsActivePort` missing (Chrome remote debugging not enabled). Preview server running at `http://127.0.0.1:4173/`.
+- Next / Notes:
+  - Saw `packages/engine/src/{rules,lines,bots,replay,practice,diff,fixture,types}.ts` and `packages/sdk/src/{mock,price,types}.ts` appearing in working tree; waiting for `[DONE] engine + mock client` entry in `PROGRESS.md` before swapping `src/data/king.ts` to `createMockKingClient` (and dropping `src/data/rules-local.ts`).
+  - Visual screenshot verification pending Chrome remote debugging (desktop 1440×900, mobile 390×844 & 320×568).
+  - Did not edit `packages/`, `programs/`, or `services/`.
