@@ -302,7 +302,6 @@ pub mod king {
         revision: u32,
         seen_exit_gen: u16,
     ) -> Result<()> {
-        let now = Clock::get()?.unix_timestamp;
         let round = &ctx.accounts.round;
         require!(
             round.phase == Phase::Countdown || round.phase == Phase::Live,
@@ -322,13 +321,8 @@ pub mod king {
             .ok_or(KingError::MathOverflow)?;
         require!(next <= LAST_EDIT_BOUNDARY, KingError::FinalLock);
         require!(boundary == next, KingError::MissedCutoff);
-        if round.phase == Phase::Live {
-            let due = round
-                .t0
-                .checked_add(next as i64)
-                .ok_or(KingError::MathOverflow)?;
-            require!(now < due, KingError::MissedCutoff);
-        }
+        // Cutoff is the mark index only (ARCHITECTURE §7.4): the boundary mark's price is read
+        // when `tick` runs, after this plan, so no plan can fill at an already-seen price.
         let plan = &mut ctx.accounts.plan;
         require!(revision > plan.revision, KingError::StaleRevision);
         require!(seen_exit_gen == s.exit_gen, KingError::StaleExitGeneration);

@@ -108,9 +108,22 @@ export async function sendIxs(
   tx.feePayer = feePayer;
   tx.sign(...signers);
   const sig = await connection.sendRawTransaction(tx.serialize(), { skipPreflight: false, preflightCommitment: "confirmed" });
-  const res = await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
-  if (res.value.err) throw new Error(`tx ${sig} failed: ${JSON.stringify(res.value.err)}`);
+  await confirmByPolling(connection, sig, lastValidBlockHeight);
   return sig;
+}
+
+/** Confirm via getSignatureStatuses polling (no websocket; MagicBlock RPC ws can 522). */
+export async function confirmByPolling(connection: Connection, sig: string, lastValidBlockHeight: number, timeoutMs = 60_000) {
+  const t0 = Date.now();
+  for (;;) {
+    const { value } = await connection.getSignatureStatuses([sig]);
+    const st = value[0];
+    if (st?.err) throw new Error(`tx ${sig} failed: ${JSON.stringify(st.err)}`);
+    if (st && (st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized")) return;
+    if (Date.now() - t0 > timeoutMs) throw new Error(`tx ${sig} not confirmed in ${timeoutMs} ms`);
+    if (Date.now() - t0 > 5_000 && (await connection.getBlockHeight("confirmed")) > lastValidBlockHeight) throw new Error(`tx ${sig} expired`);
+    await new Promise((r) => setTimeout(r, 400));
+  }
 }
 
 // ---------- reads ----------

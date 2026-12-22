@@ -15,7 +15,7 @@ async function main() {
   const k = new Keeper(operator(), pk(dep.prizeMint));
 
   const { roundId, round } = await k.createRound(capacity, pool);
-  const bots = [];
+  const bots: import("./lifecycle").Bot[] = [];
   for (let s = 0; s < capacity; s++) bots.push(await k.addBot(round, s));
   await k.lockDelegateStart(roundId);
   await Promise.all(bots.map((b) => k.connectBot(b)));

@@ -7,3 +7,4 @@ export * from "./types";
 export * from "./mock";
 export * from "./price";
 export * from "./chain";
+export * from "./client";

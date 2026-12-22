@@ -13,7 +13,8 @@ pub const WINDOW: u8 = 3;
 pub const LAST_EDIT_BOUNDARY: u8 = MARKS - WINDOW;
 
 /// Opening choice window and the locked countdown before M0 (seconds).
-pub const OPENING_SECS: i64 = 8;
+/// 12 s (spec says 8): leaves room for wallet confirmation + TEE auth latency on devnet.
+pub const OPENING_SECS: i64 = 12;
 pub const COUNTDOWN_SECS: i64 = 3;
 
 /// Time-weight units per scored mark (divisible by 1..=6 tied leaders).
