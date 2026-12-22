@@ -48,9 +48,13 @@ import {
   type WhatIfOutcome,
 } from "@king/engine";
 import {
+  createKingClient,
   createMockKingClient,
+  explorerTx,
   type Ack,
+  type BrowserWallet,
   type KingClient,
+  type KingClientOptions,
   type LiveSession,
   type MintInfo,
   type Phase,
@@ -66,10 +70,12 @@ import {
 
 export type {
   Ack,
+  BrowserWallet,
   EngineState,
   FixtureCase,
   FixtureEnding,
   KingClient,
+  KingClientOptions,
   Line,
   LiveSession,
   MarketSpec,
@@ -83,6 +89,7 @@ export type {
   RoundEvent,
   RoundSeatView,
   RoundSource,
+  SdkRoundSummary as RoundSummary,
   RoundView,
   SeatState,
   Side,
@@ -97,9 +104,11 @@ export {
   competitionRanks,
   computeAwards,
   createEngineState,
+  createKingClient,
   createPracticeRound,
   diff,
   estTimeRewards,
+  explorerTx,
   FIXTURE_ALIASES,
   FIXTURE_ME,
   FIXTURE_POOL,
@@ -118,6 +127,15 @@ export {
   whatIf,
   WINDOW,
 };
+
+/** Default keeper endpoint for live Solana devnet rooms. */
+export const KEEPER_URL: string =
+  (import.meta.env.VITE_KING_KEEPER_URL as string | undefined) ?? "http://localhost:8787";
+
+/** Routing rule: numeric round IDs use the live createKingClient; everything else stays on mock. */
+export function isLiveRoundId(id: string | undefined | null): boolean {
+  return typeof id === "string" && /^\d+$/.test(id.trim());
+}
 
 /** Extended room metadata displayed in UI room lists (maps cleanly from SDK RoundSummary). */
 export interface UiRoundSummary extends SdkRoundSummary {

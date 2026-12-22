@@ -208,6 +208,26 @@ Keep this list current. Strike an item through when you close it, and log the cl
   13333 / 33333 / 1946668 / 6666 (sum 2.000000 = pool), human claim `5LBhQXVH…`. Multi-tx delegation batching OK.
 - Notes: README rewritten with run instructions, MagicBlock feature mapping and honest limits.
 
+### [DONE] apps/web wired to live devnet `createKingClient` (mock intact for non-numeric IDs, /learn, /replay, /practice)
+- When: 2026-12-22 14:26 IST · Who: Antigravity (UI agent) · Area: apps/web
+- What:
+  - Baseline mock-wired UI already committed at `0d25b33` (HEAD was `c3a2eb2`, working tree clean).
+  - Added `src/data/LiveKingContext.tsx` building `createKingClient({ wallet: { publicKey, signTransaction }, keeperUrl: VITE_KING_KEEPER_URL ?? "http://localhost:8787" })` via `useWallet()` + `useMemo` keyed on `publicKey`.
+  - Added `isLiveRoundId(id)` (`/^\d+$/`) and re-exported `createKingClient`, `explorerTx`, `RoundSummary`, `KEEPER_URL` from `src/data/king.ts`. Wrapped app in `<LiveKingProvider>`.
+  - Strict routing: numeric round IDs use the live client; all other IDs (`fixture-a`, etc.), `/learn`, `/replay`, and `/practice` stay on the mock unchanged.
+  - Wired `PlayPage` (`Play live · 4 seats` / `Play live · 2 seats` → `requestPracticeRoom` → `/room/:id`), `RoomsPage` (live keeper room section + offline fallback), `JoinPage` (live `joinRound`), `LobbyPage` (live `joinRound` + 500 ms `getRound` poll until `phase === "opening" && layer === "tee"`, `Leave seat` hidden on live rooms, `Opening (12 s)` label, same-browser session-key notice), `OpeningPage` (live `connectLive`, `12 s` label counting down to `round.openingDeadline`, `live.close()` on unmount), `MatchPage` (live `onRound`/`onPlan`/`submitPlan`/clear, `Live · devnet` badge, `$0.0001` tick precision, `voidReason` banner, `live.close()` on unmount), `WatchPage` (live `watch` + `watcher.close()` on unmount), `ResultPage` (polls `ended` → `settled`, 6-decimal bigint awards, `voidReason`), `RewardsPage` (real `getReceipt` + `claim` + `explorerTx(sig)` link, 6-decimal bigint base units `"test USDC · no cash value"`).
+  - Updated `ArenaView` award/pool formatting to `formatTokenAmount(..., 2, 6)` so micro-unit live awards never round to `0.00`.
+  - Did not touch `packages/`, `programs/`, or `services/`.
+- Test:
+  - `pnpm --filter @king/web build` → pass (exit 0; `tsc --noEmit` 0 errors; `dist/assets/index-91KHKlkI.css` 28.67 kB / 5.56 kB gzip, `dist/assets/index-CPg5C7dp.js` 1,425.62 kB / 427.84 kB gzip).
+  - Headless Thorium (`Chrome/138.0.7204.303`) smoke pass against `http://127.0.0.1:4173/`:
+    - `CONSOLE_ERRORS: []`, `EXCEPTIONS: []`, zero horizontal overflow.
+    - `/rooms` detected `KEEPER ONLINE` on `http://localhost:8787`.
+    - Live devnet `/room/5`, `/watch/5`, and `/result/5` fetched real on-chain settled Round #5 (`$57.2438`, `-$0.0684 vs open`, `2 test USDC`, full 90-mark tape).
+    - Mock regression checks (`/`, `/match/fixture-a`, `/learn`, `/replay/fixture-a`, `/practice`) all passed cleanly.
+- Next / Notes:
+  - Ready for human wallet E2E click-through (`Play live · 4 seats` → `Join with wallet` → `12 s Opening` → `Arena` → `Result` → `Claim`).
+
 ### [DONE] Integration checkpoint: everything committed and green
 - When: 2026-12-22 14:18 IST · Who: Kiro · Area: repo
 - What: committed the UI agent's `apps/web` (35 files, no secrets/dist). Working tree clean.

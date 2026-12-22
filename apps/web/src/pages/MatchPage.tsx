@@ -1,19 +1,268 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { Play, RotateCcw } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Play, RotateCcw } from "lucide-react";
 import {
   buildFixturePlanView,
   buildFixtureRoundView,
   diff,
   formatRoundEvent,
+  isLiveRoundId,
   king,
+  type LiveSession,
   type PlanView,
   type Rank,
   type RoundView,
   type Side,
 } from "../data/king";
+import { useLiveKing } from "../data/LiveKingContext";
 import { ArenaView, type ArenaFeedback } from "../components/ArenaView";
 import type { BankStampData } from "../components/PriceChart";
+
+export function MatchPage() {
+  const { id = "fixture-a" } = useParams();
+  if (isLiveRoundId(id)) {
+    return <LiveMatchView roundId={id} />;
+  }
+  return <MockMatchView id={id} />;
+}
+
+/** Live Solana Devnet + MagicBlock Private ER arena driven by real createKingClient. */
+function LiveMatchView({ roundId }: { roundId: string }) {
+  const navigate = useNavigate();
+  const liveKing = useLiveKing();
+  const sessionRef = useRef<LiveSession | null>(null);
+  const prevRoundRef = useRef<RoundView | null>(null);
+
+  const [round, setRound] = useState<RoundView | null>(null);
+  const [plan, setPlan] = useState<PlanView | null>(null);
+  const [connError, setConnError] = useState<string | null>(null);
+  const [connState, setConnState] = useState<"live" | "reconnecting" | "paused">("live");
+  const [isSending, setIsSending] = useState(false);
+  const [pendingDraft, setPendingDraft] = useState<{ side?: Side; target?: Rank } | null>(null);
+  const [feedback, setFeedback] = useState<ArenaFeedback | null>(null);
+  const [bankStamp, setBankStamp] = useState<BankStampData | null>(null);
+  const [eventFeed, setEventFeed] = useState<string[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    let unsubRound: (() => void) | null = null;
+    let unsubPlan: (() => void) | null = null;
+    let closeSession: (() => void) | null = null;
+
+    void liveKing
+      .connectLive(roundId)
+      .then((live) => {
+        if (!active) {
+          live.close();
+          return;
+        }
+        sessionRef.current = live;
+        closeSession = () => live.close();
+
+        unsubRound = live.onRound((r) => {
+          if (!active) return;
+          const prev = prevRoundRef.current;
+          if (prev) {
+            const evts = diff(prev, r)
+              .filter((e) => e.type !== "MarkApplied")
+              .map((e) => formatRoundEvent(e, r.market));
+            if (evts.length > 0) {
+              setEventFeed((old) => [...evts.reverse(), ...old].slice(0, 6));
+            }
+            const me = r.seats.find((s) => s.isMe);
+            const prevMe = prev.seats.find((s) => s.isMe);
+            if (me && me.bankMark !== null && me.bankMark !== prevMe?.bankMark) {
+              const p = r.tape[me.bankMark];
+              if (typeof p === "number") {
+                setBankStamp({ mark: me.bankMark, priceTicks: p, score: me.score });
+              }
+              setFeedback({
+                kind: "banked",
+                message: `Banked M${me.bankMark} · Flat`,
+                detail: "Next order cleared",
+              });
+            }
+          }
+          prevRoundRef.current = r;
+          setRound(r);
+          const s = live.status();
+          setConnState(s === "reconnecting" || s === "lost" ? "reconnecting" : "live");
+
+          if (r.phase === "opening" && r.layer === "tee") {
+            navigate(`/room/${roundId}/open`, { replace: true });
+          }
+        });
+
+        unsubPlan = live.onPlan((p) => {
+          if (active) setPlan(p);
+        });
+      })
+      .catch((e: unknown) => {
+        if (active) setConnError(e instanceof Error ? e.message : String(e));
+      });
+
+    return () => {
+      active = false;
+      unsubRound?.();
+      unsubPlan?.();
+      closeSession?.();
+      sessionRef.current = null;
+    };
+  }, [liveKing, roundId, navigate]);
+
+  const sendPlan = async (draft: { side?: Side; target?: Rank }) => {
+    const s = sessionRef.current;
+    if (!s || isSending) return;
+    setIsSending(true);
+    setPendingDraft(draft);
+    setFeedback({ kind: "pending", message: "Sending…" });
+    try {
+      const ack = await s.submitPlan(draft);
+      if (ack.ok) {
+        if (draft.side === undefined && draft.target === undefined) {
+          setFeedback({ kind: "idle", message: "Next move cleared" });
+        } else {
+          const parts: string[] = [];
+          if (draft.side === 1) parts.push("Long");
+          else if (draft.side === -1) parts.push("Short");
+          else if (draft.side === 0) parts.push("Flat");
+          if (draft.target !== undefined) parts.push(`Bank at #${draft.target}`);
+          setFeedback({
+            kind: "queued",
+            message: `Queued · ${parts.join(" + ")}`,
+            detail: `Ack #${ack.revision} · M${ack.boundary}`,
+          });
+        }
+      } else {
+        setFeedback({
+          kind: ack.reason === "missed-cutoff" || ack.reason === "final-lock" ? "missed-cutoff" : "flat-needs-side",
+          message: `Rejected: ${ack.reason}`,
+        });
+      }
+    } catch (e: unknown) {
+      setFeedback({
+        kind: "missed-cutoff",
+        message: e instanceof Error ? e.message : String(e),
+      });
+    } finally {
+      setIsSending(false);
+      setPendingDraft(null);
+    }
+  };
+
+  if (connError) {
+    return (
+      <div className="page-stack" style={{ maxWidth: 680, margin: "24px auto", padding: "0 16px" }}>
+        <Link to="/rooms" className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start", marginLeft: -12 }}>
+          <ArrowLeft size={16} /> Rooms
+        </Link>
+        <div className="notice-banner danger" role="alert">
+          <div>
+            <strong>Could not join live arena #{roundId}:</strong> {connError}
+            <div style={{ marginTop: 6, fontSize: 12 }}>
+              Join and play must happen in the same browser (round session key stored per round in localStorage).
+            </div>
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 10 }}>
+          <Link to={`/room/${roundId}`} className="btn btn-secondary btn-sm">Lobby</Link>
+          <Link to={`/watch/${roundId}`} className="btn btn-primary btn-sm">Watch read-only</Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!round) {
+    return (
+      <div className="page-stack" style={{ maxWidth: 680, margin: "40px auto", padding: "0 16px" }}>
+        <p className="font-mono muted-text">Connecting to MagicBlock Private ER for round #{roundId}…</p>
+      </div>
+    );
+  }
+
+  const handleSide = (side: Side) => {
+    const prevSide = plan?.next?.side ?? undefined;
+    const prevTarget = plan?.next?.target ?? undefined;
+    if (side === 0) {
+      void sendPlan({ side: 0 });
+      return;
+    }
+    void sendPlan({ side, ...(prevSide === side && prevTarget ? { target: prevTarget } : {}) });
+  };
+
+  const handleTarget = (rank: Rank) => {
+    const me = round.seats.find((s) => s.isMe);
+    const effSide = plan?.next?.side ?? me?.side ?? 0;
+    if (effSide === 0) {
+      setFeedback({
+        kind: "flat-needs-side",
+        message: "Choose Long or Short first",
+        detail: "Bank orders need an exposed side",
+      });
+      return;
+    }
+    if (plan?.next?.target === rank) {
+      void sendPlan({ ...(plan.next.side !== null ? { side: plan.next.side } : {}) });
+      return;
+    }
+    void sendPlan({ side: plan?.next?.side ?? effSide, target: rank });
+  };
+
+  return (
+    <ArenaView
+      round={round}
+      plan={plan}
+      backTo="/rooms"
+      modeBadge="Live · devnet"
+      roomSubtitle={`Round #${roundId}`}
+      isSending={isSending}
+      pendingDraft={pendingDraft}
+      feedback={feedback}
+      bankStamp={bankStamp}
+      connectionState={connState}
+      chartFromMark={Math.max(0, round.mark - 28)}
+      chartHeight={320}
+      eventFeed={eventFeed}
+      isClockLive={round.phase === "live"}
+      topBanner={
+        round.phase === "voided" ? (
+          <div className="notice-banner danger" style={{ margin: "8px 0 0" }} role="alert">
+            <span><strong>Round voided:</strong> {round.voidReason ?? "unspecified"}</span>
+            <Link to={`/result/${roundId}`} className="btn btn-secondary btn-sm">Details</Link>
+          </div>
+        ) : round.phase === "countdown" ? (
+          <div className="notice-banner warn" style={{ margin: "8px 0 0" }}>
+            <span><strong>Locked.</strong> Starting M0 from live SOL/USD oracle on MagicBlock Private ER…</span>
+          </div>
+        ) : undefined
+      }
+      onSelectSide={handleSide}
+      onSelectTarget={handleTarget}
+      onClearPlan={() => void sendPlan({})}
+      onRejoin={() => window.location.reload()}
+      footerSlot={
+        (round.phase === "ended" || round.phase === "settled") && (
+          <section className="replay-controls">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+              <span className="font-mono" style={{ fontSize: 12 }}>
+                {round.phase === "settled"
+                  ? "Round settled on Solana devnet. Prize receipts are ready."
+                  : "Round ended at M90. Waiting for keeper commit & undelegate to base layer…"}
+              </span>
+              <Link to={`/result/${roundId}`} className="btn btn-crown btn-sm">
+                View Result &amp; Claim
+              </Link>
+            </div>
+          </section>
+        )
+      }
+    />
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Mock / Canonical Fixture Arena (unchanged)                                */
+/* -------------------------------------------------------------------------- */
 
 type VariantPreset =
   | "editable"
@@ -42,8 +291,7 @@ const VARIANT_LABELS: { id: VariantPreset; label: string }[] = [
   { id: "paused", label: "Market paused" },
 ];
 
-export function MatchPage() {
-  const { id = "fixture-a" } = useParams();
+function MockMatchView({ id }: { id: string }) {
   const isFixtureB = id.toLowerCase().includes("b");
   const ending: "A" | "B" = isFixtureB ? "B" : "A";
 
@@ -83,7 +331,6 @@ export function MatchPage() {
     };
   }, [stopPlayback]);
 
-  // Verify connectivity via @king/sdk client on mount
   useEffect(() => {
     let active = true;
     void king.listRounds().then(() => {
@@ -113,21 +360,12 @@ export function MatchPage() {
         setMark(84);
         setRound(buildFixtureRoundView({ roundId: id, ending: playEnding, bank: true, mark: 84 }));
         setPlan(buildFixturePlanView(84, true));
-        setFeedback({
-          kind: "queued",
-          message: "Queued · Short + Bank at #1",
-          detail: "Applies at M87 boundary",
-        });
+        setFeedback({ kind: "queued", message: "Queued · Short + Bank at #1", detail: "Applies at M87 boundary" });
         setEventFeed(["M84 · Short + Bank at #1 queued for M87"]);
       } else if (next === "pending") {
         setMark(84);
         setRound(buildFixtureRoundView({ roundId: id, ending: playEnding, bank: true, mark: 84 }));
-        setPlan({
-          openingSide: -1,
-          next: { boundary: 87, side: -1, target: null, revision: 11 },
-          armed: null,
-          exitGen: 0,
-        });
+        setPlan({ openingSide: -1, next: { boundary: 87, side: -1, target: null, revision: 11 }, armed: null, exitGen: 0 });
         setIsSending(true);
         setPendingDraft({ side: -1, target: 1 });
         setFeedback({ kind: "pending", message: "Sending…" });
@@ -136,21 +374,13 @@ export function MatchPage() {
         setMark(86);
         setRound(buildFixtureRoundView({ roundId: id, ending: playEnding, bank: true, mark: 86 }));
         setPlan(buildFixturePlanView(86, true));
-        setFeedback({
-          kind: "missed-cutoff",
-          message: "Missed cutoff · kept Short + Bank at #1",
-          detail: "Late tap not carried into next window",
-        });
+        setFeedback({ kind: "missed-cutoff", message: "Missed cutoff · kept Short + Bank at #1", detail: "Late tap not carried into next window" });
         setEventFeed(["M86 · Late edit rejected — previous plan kept"]);
       } else if (next === "armed" || next === "locked") {
         setMark(87);
         setRound(buildFixtureRoundView({ roundId: id, ending: playEnding, bank: true, mark: 87 }));
         setPlan(buildFixturePlanView(87, true));
-        setFeedback({
-          kind: "queued",
-          message: "Final 3s · choices locked",
-          detail: "Bank at #1 armed through M90",
-        });
+        setFeedback({ kind: "queued", message: "Final 3s · choices locked", detail: "Bank at #1 armed through M90" });
         setEventFeed(["M87 · Final 3s locked · Bank at #1 armed"]);
       } else if (next === "banked") {
         setMark(89);
@@ -158,40 +388,20 @@ export function MatchPage() {
         setRound(rv);
         setPlan(buildFixturePlanView(89, true));
         setBankStamp({ mark: 89, priceTicks: 9994, score: 10 });
-        setFeedback({
-          kind: "banked",
-          message: "Banked +10¢ · Flat",
-          detail: "Next order cleared",
-        });
-        setEventFeed([
-          "M89 · Nova banked +10¢ (#1) → Flat",
-          "M88 · Nova passed Kai into #2 at $99.96",
-        ]);
+        setFeedback({ kind: "banked", message: "Banked +10¢ · Flat", detail: "Next order cleared" });
+        setEventFeed(["M89 · Nova banked +10¢ (#1) → Flat", "M88 · Nova passed Kai into #2 at $99.96"]);
       } else if (next === "same-side") {
         setMark(84);
         const rv = buildFixtureRoundView({ roundId: id, ending: playEnding, bank: true, mark: 84 });
         const patched: RoundView = {
           ...rv,
           seats: rv.seats.map((s, idx) =>
-            idx === 0
-              ? { ...s, side: -1, score: 11 }
-              : idx === 1
-                ? { ...s, side: 0, score: 9 }
-                : s,
+            idx === 0 ? { ...s, side: -1, score: 11 } : idx === 1 ? { ...s, side: 0, score: 9 } : s,
           ),
         };
         setRound(patched);
-        setPlan({
-          openingSide: -1,
-          next: { boundary: 87, side: -1, target: 2, revision: 12 },
-          armed: null,
-          exitGen: 0,
-        });
-        setFeedback({
-          kind: "unreachable",
-          message: "#1 Same side · gap fixed",
-          detail: "Kai is also Short (+7¢ ahead). #2 at $99.94 is still reachable",
-        });
+        setPlan({ openingSide: -1, next: { boundary: 87, side: -1, target: 2, revision: 12 }, armed: null, exitGen: 0 });
+        setFeedback({ kind: "unreachable", message: "#1 Same side · gap fixed", detail: "Kai is also Short (+7¢ ahead). #2 at $99.94 is still reachable" });
         setEventFeed(["M84 · #1 blocked (same-side Kai ahead) · #2 reachable at $99.94"]);
       } else if (next === "tied") {
         setMark(84);
@@ -203,17 +413,8 @@ export function MatchPage() {
           ),
         };
         setRound(patched);
-        setPlan({
-          openingSide: -1,
-          next: { boundary: 87, side: -1, target: 1, revision: 12 },
-          armed: null,
-          exitGen: 0,
-        });
-        setFeedback({
-          kind: "tied",
-          message: "Tied at top (#1, #1, #3)",
-          detail: "Bank at #1 needs sole lead (no tie spilling past #1)",
-        });
+        setPlan({ openingSide: -1, next: { boundary: 87, side: -1, target: 1, revision: 12 }, armed: null, exitGen: 0 });
+        setFeedback({ kind: "tied", message: "Tied at top (#1, #1, #3)", detail: "Bank at #1 needs sole lead (no tie spilling past #1)" });
         setEventFeed(["M84 · Kai & Mia tied for #1 at +9¢"]);
       } else if (next === "reconnecting") {
         setMark(85);
@@ -256,13 +457,9 @@ export function MatchPage() {
       m += 1;
       const rv = buildFixtureRoundView({ roundId: id, ending: targetEnding, bank: true, mark: m });
       const pv = buildFixturePlanView(m, true);
-      const events = diff(prev, rv)
-        .filter((e) => e.type !== "MarkApplied")
-        .map((e) => formatRoundEvent(e, rv.market));
+      const events = diff(prev, rv).filter((e) => e.type !== "MarkApplied").map((e) => formatRoundEvent(e, rv.market));
       prev = rv;
-      if (events.length > 0) {
-        setEventFeed((old) => [...events.reverse(), ...old].slice(0, 6));
-      }
+      if (events.length > 0) setEventFeed((old) => [...events.reverse(), ...old].slice(0, 6));
       setMark(m);
       setRound(rv);
       setPlan(pv);
@@ -298,22 +495,12 @@ export function MatchPage() {
       } else {
         setPlan((prev) => ({
           ...prev,
-          next: {
-            boundary: round.nextBoundary ?? 87,
-            side: nextSide ?? null,
-            target: nextTarget ?? null,
-            revision: nextRev,
-          },
+          next: { boundary: round.nextBoundary ?? 87, side: nextSide ?? null, target: nextTarget ?? null, revision: nextRev },
         }));
-        const sideText =
-          nextSide === 1 ? "Long" : nextSide === -1 ? "Short" : nextSide === 0 ? "Flat" : "";
+        const sideText = nextSide === 1 ? "Long" : nextSide === -1 ? "Short" : nextSide === 0 ? "Flat" : "";
         const targetText = nextTarget ? `Bank at #${nextTarget}` : "";
         const joined = [sideText, targetText].filter(Boolean).join(" + ");
-        setFeedback({
-          kind: "queued",
-          message: `Queued · ${joined}`,
-          detail: `M${round.nextBoundary} boundary`,
-        });
+        setFeedback({ kind: "queued", message: `Queued · ${joined}`, detail: `M${round.nextBoundary} boundary` });
         setEventFeed((old) => [`M${round.mark} · Ack #${nextRev}: ${joined}`, ...old].slice(0, 6));
         setPreset("queued");
       }
@@ -334,11 +521,7 @@ export function MatchPage() {
     const me = round.seats.find((s) => s.isMe);
     const effectiveSide = plan.next?.side ?? me?.side ?? 0;
     if (effectiveSide === 0) {
-      setFeedback({
-        kind: "flat-needs-side",
-        message: "Choose Long or Short first",
-        detail: "Bank orders need an exposed direction",
-      });
+      setFeedback({ kind: "flat-needs-side", message: "Choose Long or Short first", detail: "Bank orders need an exposed direction" });
       return;
     }
     if (plan.next?.target === rank) {
@@ -390,10 +573,7 @@ export function MatchPage() {
             </div>
 
             {mark >= 90 && (
-              <Link
-                to={`/result/${playEnding === "A" ? "fixture-a" : "fixture-b"}`}
-                className="btn btn-crown btn-sm"
-              >
+              <Link to={`/result/${playEnding === "A" ? "fixture-a" : "fixture-b"}`} className="btn btn-crown btn-sm">
                 View Result ({playEnding === "A" ? "Win +1¢" : "Loss −1¢"})
               </Link>
             )}

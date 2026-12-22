@@ -2,11 +2,156 @@ import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Copy, ExternalLink, Loader2, ShieldAlert } from "lucide-react";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { claimUiReceipt, getUiReceipt, king, listUiReceipts, type UiReceipt } from "../data/king";
+import {
+  claimUiReceipt,
+  explorerTx,
+  getUiReceipt,
+  isLiveRoundId,
+  king,
+  listUiReceipts,
+  type Receipt,
+  type RoundView,
+  type UiReceipt,
+} from "../data/king";
+import { useLiveKing } from "../data/LiveKingContext";
 import { formatTokenAmount, shortAddress } from "../lib/format";
 
 export function RewardsPage() {
   const { id } = useParams();
+  if (id && isLiveRoundId(id)) {
+    return <LiveRewardsView roundId={id} />;
+  }
+  return <MockRewardsView id={id} />;
+}
+
+/** Live devnet claim receipt screen driven by real createKingClient. */
+function LiveRewardsView({ roundId }: { roundId: string }) {
+  const liveKing = useLiveKing();
+  const [round, setRound] = useState<RoundView | null>(null);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  const [claimSig, setClaimSig] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const [r, rc] = await Promise.all([
+          liveKing.getRound(roundId),
+          liveKing.getReceipt(roundId),
+        ]);
+        if (!active) return;
+        setRound(r);
+        setReceipt(rc);
+        setErrorMsg(null);
+      } catch (e: unknown) {
+        if (active) setErrorMsg(e instanceof Error ? e.message : String(e));
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [liveKing, roundId]);
+
+  const handleClaim = async () => {
+    setClaiming(true);
+    setErrorMsg(null);
+    try {
+      const { signature } = await liveKing.claim(roundId);
+      setClaimSig(signature);
+      const rc = await liveKing.getReceipt(roundId).catch(() => null);
+      if (rc) setReceipt(rc);
+    } catch (e: unknown) {
+      setErrorMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setClaiming(false);
+    }
+  };
+
+  if (!round && !errorMsg) {
+    return (
+      <div className="page-stack" style={{ maxWidth: 680, margin: "0 auto" }}>
+        <p className="font-mono muted-text">Loading live receipt for round #{roundId}…</p>
+      </div>
+    );
+  }
+
+  const amount = receipt?.amount ?? 0n;
+  const status = claimSig ? "claimed" : (receipt?.status ?? "none");
+  const isVoided = round?.phase === "voided" || status === "void";
+
+  return (
+    <div className="page-stack" style={{ maxWidth: 680, margin: "0 auto" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+        <Link to={`/result/${roundId}`} className="btn btn-ghost btn-sm" style={{ marginLeft: -12 }}>
+          <ArrowLeft size={16} /> Result
+        </Link>
+        <span className="pill pill-crown">Live · devnet · #{roundId}</span>
+      </div>
+
+      <div>
+        <h1 className="page-title">Round #{roundId} receipt</h1>
+        <p className="muted-text" style={{ margin: "6px 0 0", fontSize: 14 }}>
+          Devnet test USDC claim goes only to the originally seated wallet. No cash value.
+        </p>
+      </div>
+
+      {isVoided && (
+        <div className="notice-banner danger" role="alert">
+          <span><strong>Round voided:</strong> {round?.voidReason ?? "unspecified"}</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="notice-banner danger" role="alert">
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      <div className="surface-panel" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
+          <div>
+            <div className="section-label">Entitlement amount</div>
+            <div className="font-display tnum" style={{ fontSize: 40, fontWeight: 900, lineHeight: 1, marginTop: 6 }}>
+              {formatTokenAmount(amount, 6, 2, 6)} <span style={{ fontSize: 18, fontWeight: 700 }}>test USDC</span>
+            </div>
+            <div className="muted-text font-mono" style={{ fontSize: 11, marginTop: 4 }}>
+              test USDC · no cash value · base units {amount.toString()}
+            </div>
+          </div>
+          <span className={`pill${status === "claimed" ? " pill-positive" : status === "claimable" ? " pill-crown" : " pill-muted"}`}>
+            {status}
+          </span>
+        </div>
+
+        <div style={{ borderTop: "1px solid var(--color-border-subtle)", paddingTop: 12, display: "flex", flexDirection: "column", gap: 8, fontSize: 14 }}>
+          <Row label="Network" value="Solana Devnet" />
+          <Row label="Round ID" value={`#${roundId}`} mono />
+          <Row label="Wallet" value={shortAddress(receipt?.wallet ?? liveKing.wallet)} mono />
+          {claimSig && <Row label="Claim signature" value={shortAddress(claimSig)} mono />}
+        </div>
+
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          {status === "claimable" && !claimSig && (
+            <button type="button" className="btn btn-crown" disabled={claiming} onClick={() => void handleClaim()}>
+              {claiming ? "Confirm in wallet…" : `Claim ${formatTokenAmount(amount, 6, 2, 6)} test USDC`}
+            </button>
+          )}
+          {claimSig && (
+            <a href={explorerTx(claimSig)} target="_blank" rel="noreferrer" className="btn btn-secondary">
+              View on Explorer <ExternalLink size={14} />
+            </a>
+          )}
+          <Link to="/rooms" className="btn btn-ghost">Back to rooms</Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MockRewardsView({ id }: { id: string | undefined }) {
   const [receipts, setReceipts] = useState<UiReceipt[]>([]);
   const [tab, setTab] = useState<"all" | "claimable" | "finalized">("all");
   const [active, setActive] = useState<UiReceipt | null>(null);

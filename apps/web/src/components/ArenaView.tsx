@@ -434,12 +434,12 @@ export function ArenaView({
             <span className="stat-label">Est. time reward</span>
             <span className="stat-value-md tnum">
               {hasPool
-                ? `${formatTokenAmount(estTimeRewardMe, round.mint.decimals)} test USDC`
+                ? `${formatTokenAmount(estTimeRewardMe, round.mint.decimals, 2, 6)} test USDC`
                 : "Practice · no prize"}
             </span>
             <span className="stat-sub">
               {hasPool
-                ? `Pool ${formatTokenAmount(round.pool, round.mint.decimals, 0)} test USDC · no cash value`
+                ? `Pool ${formatTokenAmount(round.pool, round.mint.decimals, 2, 6)} test USDC · no cash value`
                 : "Local simulation only"}
             </span>
           </div>

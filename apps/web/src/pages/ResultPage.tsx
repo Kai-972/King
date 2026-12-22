@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, ExternalLink, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, ExternalLink, Loader2, RotateCcw } from "lucide-react";
 import {
   buildFixtureRoundView,
   competitionRanks,
@@ -8,8 +8,11 @@ import {
   estTimeRewards,
   FIXTURE_SOL_USD,
   getCanonicalWhatIf,
+  isLiveRoundId,
+  type Receipt,
   type RoundView,
 } from "../data/king";
+import { useLiveKing } from "../data/LiveKingContext";
 import {
   avatarIdForAlias,
   formatPrice,
@@ -29,6 +32,231 @@ interface PracticeLocationState {
 
 export function ResultPage() {
   const { id = "fixture-a" } = useParams();
+  if (isLiveRoundId(id)) {
+    return <LiveResultView roundId={id} />;
+  }
+  return <MockResultView id={id} />;
+}
+
+/** Live devnet result screen driven by real createKingClient. */
+function LiveResultView({ roundId }: { roundId: string }) {
+  const liveKing = useLiveKing();
+  const [round, setRound] = useState<RoundView | null>(null);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let timer: number | null = null;
+    const poll = async () => {
+      try {
+        const r = await liveKing.getRound(roundId);
+        if (!active) return;
+        setRound(r);
+        setErrorMsg(null);
+        const rc = await liveKing.getReceipt(roundId).catch(() => null);
+        if (active && rc) setReceipt(rc);
+        if (r.phase === "ended" || r.phase === "live" || r.phase === "countdown") {
+          timer = window.setTimeout(() => void poll(), 1000);
+        }
+      } catch (e: unknown) {
+        if (active) setErrorMsg(e instanceof Error ? e.message : String(e));
+      }
+    };
+    void poll();
+    return () => {
+      active = false;
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [liveKing, roundId]);
+
+  if (errorMsg) {
+    return (
+      <div className="page-stack" style={{ maxWidth: 720, margin: "0 auto" }}>
+        <Link to="/rooms" className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start", marginLeft: -12 }}>
+          <ArrowLeft size={16} /> Rooms
+        </Link>
+        <div className="notice-banner danger" role="alert">
+          <span><strong>Error loading live result #{roundId}:</strong> {errorMsg}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!round) {
+    return (
+      <div className="page-stack" style={{ maxWidth: 720, margin: "0 auto" }}>
+        <p className="font-mono muted-text">Loading live result for round #{roundId}…</p>
+      </div>
+    );
+  }
+
+  const scores = round.seats.map((s) => s.score);
+  const ranks = competitionRanks(scores);
+  const sorted = round.seats
+    .map((s, idx) => ({ seat: s, idx, rank: ranks[idx] ?? round.seats.length }))
+    .sort((a, b) => a.rank - b.rank || a.idx - b.idx);
+
+  const meIdx = round.seats.findIndex((s) => s.isMe);
+  const me = meIdx >= 0 ? round.seats[meIdx]! : null;
+  const myRank = meIdx >= 0 ? (ranks[meIdx] ?? round.seats.length) : null;
+  const awards = round.awards ?? round.seats.map(() => 0n);
+  const timeRewards = estTimeRewards(round.pool, round.seats.map((s) => s.weight));
+  const myAward = meIdx >= 0 ? (awards[meIdx] ?? 0n) : 0n;
+  const myTime = meIdx >= 0 ? (timeRewards[meIdx] ?? 0n) : 0n;
+  const myFinish = myAward > myTime ? myAward - myTime : 0n;
+  const isVoided = round.phase === "voided";
+  const maxScore = Math.max(...scores);
+  const winner = sorted[0];
+  const isMeWinner = myRank === 1;
+
+  return (
+    <div className="page-stack" style={{ maxWidth: 940, margin: "0 auto" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+        <Link to="/rooms" className="btn btn-ghost btn-sm" style={{ marginLeft: -12 }}>
+          <ArrowLeft size={16} /> Rooms
+        </Link>
+        <div style={{ display: "flex", gap: 8 }}>
+          <span className="pill pill-crown">Live · devnet</span>
+          <span className="pill pill-muted">#{roundId} · {round.phase}</span>
+        </div>
+      </div>
+
+      {isVoided && (
+        <div className="notice-banner danger" role="alert">
+          <span><strong>Round voided:</strong> {round.voidReason ?? "unspecified"}</span>
+        </div>
+      )}
+
+      {round.phase === "ended" && (
+        <div className="notice-banner warn">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <Loader2 size={15} className="spin" />
+            Settling on Solana base layer… awards are provisional until undelegation completes.
+          </span>
+        </div>
+      )}
+
+      <section className="rule-b" style={{ paddingBottom: 28, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 24, alignItems: "end" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <DiagonalStamp variant={isVoided ? "practice" : isMeWinner ? "win" : "loss"} />
+          <div style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
+            <span className="font-display tnum" style={{ fontSize: "clamp(58px, 9vw, 88px)", fontWeight: 900, lineHeight: 0.9, color: isMeWinner ? "var(--color-orange)" : "var(--color-pink)" }}>
+              {isVoided ? "VOID" : `${myRank !== null ? `#${myRank}` : "#1"}`}
+            </span>
+            <h1 className="page-title" style={{ fontStyle: "italic" }}>
+              {isVoided
+                ? "Round voided"
+                : me
+                  ? isMeWinner
+                    ? `You won at ${formatVirtualPnl(me.score, round.market)}`
+                    : `${winner?.seat.alias ?? "Leader"} won by ${formatVirtualPnl(maxScore - me.score, round.market).replace("+", "")}`
+                  : `${winner?.seat.alias ?? "Leader"} finished #1`}
+            </h1>
+          </div>
+          <p className="muted-text font-mono" style={{ margin: 0, fontSize: 12.5 }}>
+            Final bell {formatPrice(round.priceTicks, round.market)} · {round.capacity} seats · {round.market.symbol}
+          </p>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <div className="surface-panel" style={{ padding: 16 }}>
+            <div className="section-label">Virtual P&amp;L</div>
+            <div className={`font-display tnum${(me?.score ?? 0) > 0 ? " pnl-pos" : (me?.score ?? 0) < 0 ? " pnl-neg" : ""}`} style={{ fontSize: 28, fontWeight: 900, lineHeight: 1.05, marginTop: 4 }}>
+              {me ? formatVirtualPnl(me.score, round.market) : "—"}
+            </div>
+            <div className="muted-text font-mono" style={{ fontSize: 10.5, marginTop: 4 }}>Simulated score · not tokens</div>
+          </div>
+
+          <div className="surface-panel" style={{ padding: 16, background: myAward > 0n ? "#1d120c" : "var(--color-surface)", borderColor: myAward > 0n ? "var(--color-orange)" : "var(--color-border-subtle)", borderLeft: myAward > 0n ? "4px solid var(--color-orange)" : undefined }}>
+            <div className="section-label">Award (test USDC)</div>
+            <div className="font-display tnum" style={{ fontSize: 24, fontWeight: 900, lineHeight: 1.1, marginTop: 6 }}>
+              {formatTokenAmount(myAward, round.mint.decimals, 2, 6)} test USDC
+            </div>
+            <div className="muted-text font-mono" style={{ fontSize: 10.5, marginTop: 4 }}>no cash value · {receipt?.status ?? round.phase}</div>
+          </div>
+        </div>
+      </section>
+
+      {me && round.pool > 0n && !isVoided && (
+        <section style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <h2 className="font-display" style={{ margin: 0, fontSize: 22 }}>Your award breakdown</h2>
+          <div style={{ borderTop: "1px solid var(--color-border-subtle)" }}>
+            <div className="rule-b" style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", fontSize: 14 }}>
+              <span>Finish award</span>
+              <span className="font-mono" style={{ fontWeight: 700 }}>{formatTokenAmount(myFinish, 6, 2, 6)} test USDC</span>
+            </div>
+            <div className="rule-b" style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", fontSize: 14 }}>
+              <span>Time reward</span>
+              <span className="font-mono" style={{ fontWeight: 700 }}>{formatTokenAmount(myTime, 6, 2, 6)} test USDC</span>
+            </div>
+            <div className="rule-b" style={{ display: "flex", justifyContent: "space-between", padding: "14px 0", fontSize: 15, fontWeight: 700 }}>
+              <span>Total (test USDC · no cash value)</span>
+              <span className="font-mono">{formatTokenAmount(myAward, 6, 2, 6)} test USDC</span>
+            </div>
+          </div>
+          <div>
+            <Link to={`/rewards/${roundId}`} className="btn btn-crown">
+              <CheckCircle2 size={16} />{" "}
+              {receipt?.status === "claimed" ? "View claimed receipt" : "Review & Claim test USDC"}
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {round.tape.some((t) => t !== null) && (
+        <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <h2 className="font-display" style={{ margin: 0, fontSize: 22 }}>Final tape</h2>
+          <div className="surface-panel" style={{ padding: 14 }}>
+            <PriceChart tape={round.tape} mark={round.mark} fromMark={0} toMark={90} market={round.market} lines={[]} anchorTicks={round.anchorTicks} height={240} />
+          </div>
+        </section>
+      )}
+
+      <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <h2 className="font-display" style={{ margin: 0, fontSize: 22 }}>Final standings</h2>
+        <div style={{ borderTop: "1px solid var(--color-border-subtle)" }}>
+          {sorted.map(({ seat, idx, rank }) => (
+            <div key={seat.seat} className="rule-b result-standing-row has-pool" style={{ background: seat.isMe ? "var(--color-surface)" : "transparent" }}>
+              <span className="font-display tnum" style={{ fontSize: 18, fontWeight: 900 }}>
+                {rank === 1 && <CrownMark size={13} />}#{rank}
+              </span>
+              <Avatar id={avatarIdForAlias(seat.alias, idx)} alias={seat.alias} size={30} isBot={seat.isBot} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600, fontSize: 14, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <span>{seat.alias}</span>
+                  {seat.isMe && <span className="pill pill-ink" style={{ fontSize: 10, padding: "1px 6px" }}>You</span>}
+                  {seat.isBot && <span className="pill pill-pink" style={{ fontSize: 10, padding: "1px 6px" }}>Bot</span>}
+                </div>
+                <div className="muted-text font-mono" style={{ fontSize: 11 }}>
+                  {sideArrow(seat.side)} {sideLabel(seat.side)}{seat.bankMark !== null ? ` · Banked M${seat.bankMark}` : ""}
+                </div>
+              </div>
+              <div className="result-standing-amounts">
+                <div style={{ textAlign: "right" }}>
+                  <div className={`font-mono${seat.score > 0 ? " pnl-pos" : seat.score < 0 ? " pnl-neg" : ""}`} style={{ fontWeight: 700, fontSize: 14 }}>
+                    {formatVirtualPnl(seat.score, round.market)}
+                  </div>
+                  <div className="muted-text font-mono" style={{ fontSize: 10 }}>virtual P&amp;L</div>
+                </div>
+                {round.pool > 0n && (
+                  <div style={{ textAlign: "right", minWidth: 110 }}>
+                    <div className="font-mono" style={{ fontWeight: 700, fontSize: 13 }}>
+                      {formatTokenAmount(awards[idx] ?? 0n, 6, 2, 6)} USDC
+                    </div>
+                    <div className="muted-text font-mono" style={{ fontSize: 10 }}>test USDC · no cash value</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function MockResultView({ id }: { id: string }) {
   const location = useLocation();
   const practiceState = (location.state as PracticeLocationState | null) ?? null;
 

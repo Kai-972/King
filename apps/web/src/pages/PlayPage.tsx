@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Play, Plus, Users } from "lucide-react";
 import {
   buildFixtureRoundView,
@@ -9,14 +9,32 @@ import {
   type UiReceipt,
   type UiRoundSummary,
 } from "../data/king";
+import { useLiveKing } from "../data/LiveKingContext";
 import { formatTokenAmount } from "../lib/format";
 import { BrandMotif, CrownMark } from "../components/Brand";
 import { PriceChart } from "../components/PriceChart";
 
 export function PlayPage() {
+  const navigate = useNavigate();
+  const liveKing = useLiveKing();
   const [rooms, setRooms] = useState<UiRoundSummary[]>([]);
   const [claimable, setClaimable] = useState<UiReceipt | null>(null);
   const [miniMode, setMiniMode] = useState<"setup" | "bank" | "hold">("setup");
+  const [liveCreating, setLiveCreating] = useState(false);
+  const [liveError, setLiveError] = useState<string | null>(null);
+
+  const handlePlayLive = async (capacity: 2 | 4) => {
+    setLiveError(null);
+    setLiveCreating(true);
+    try {
+      const { roundId } = await liveKing.requestPracticeRoom({ capacity });
+      navigate(`/room/${roundId}`);
+    } catch (e: unknown) {
+      setLiveError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLiveCreating(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -95,20 +113,37 @@ export function PlayPage() {
           </p>
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-            <Link
-              to="/learn"
+            <button
+              type="button"
+              disabled={liveCreating}
+              onClick={() => void handlePlayLive(4)}
               className="btn btn-crown"
               style={{ boxShadow: "4px 4px 0px var(--color-pink)" }}
             >
-              <Play size={15} /> Try the finish
+              <Play size={15} /> {liveCreating ? "Creating live room…" : "Play live · 4 seats"}
+            </button>
+            <button
+              type="button"
+              disabled={liveCreating}
+              onClick={() => void handlePlayLive(2)}
+              className="btn btn-secondary"
+            >
+              Play live · 2 seats
+            </button>
+            <Link to="/learn" className="btn btn-primary">
+              Try the finish
             </Link>
-            <Link to="/practice" className="btn btn-primary">
-              Play practice
-            </Link>
-            <Link to="/match/fixture-a" className="btn btn-secondary">
-              Open live arena
+            <Link to="/practice" className="btn btn-secondary">
+              Practice
             </Link>
           </div>
+          {liveError && (
+            <div className="notice-banner danger" role="alert">
+              <span className="font-mono" style={{ fontSize: 12 }}>
+                <strong>Keeper error:</strong> {liveError}
+              </span>
+            </div>
+          )}
 
           <div
             style={{
